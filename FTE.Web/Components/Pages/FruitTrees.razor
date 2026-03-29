@@ -1,0 +1,139 @@
+@page "/fruit-trees"
+@using FTE.Web.Models
+@using FTE.Web.Services
+@inject TreeService TreeService
+@rendermode InteractiveServer
+
+<PageTitle>Fruit Trees Edmonton</PageTitle>
+
+<div class="container">
+    <h1 class="title">?? Fruit Trees Edmonton</h1>
+
+    <div class="search-bar">
+        <input type="text" 
+               @bind="searchNeighbourhood" 
+               @bind:event="oninput"
+               placeholder="Search by neighbourhood..." 
+               class="search-input" />
+        <button @onclick="SearchTrees" class="search-button">Search</button>
+        <button @onclick="LoadAllTrees" class="refresh-button">Show All</button>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="loading">Loading fruit trees...</div>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger" role="alert">
+            @errorMessage
+        </div>
+    }
+    else if (trees.Any())
+    {
+        <div class="stats">
+            <span class="stat-badge">?? Found: <strong>@trees.Count</strong> trees</span>
+        </div>
+
+        <div class="tree-grid">
+            @foreach (var tree in trees)
+            {
+                <div class="tree-card">
+                    <div class="tree-header">
+                        <h3>@tree.Species</h3>
+                        @if (!string.IsNullOrEmpty(tree.SpeciesBotanical))
+                        {
+                            <span class="botanical-name">@tree.SpeciesBotanical</span>
+                        }
+                    </div>
+                    <div class="tree-details">
+                        @if (!string.IsNullOrEmpty(tree.NeighbourhoodName))
+                        {
+                            <div class="detail-row">
+                                <span class="detail-icon">??</span>
+                                <span>@tree.NeighbourhoodName</span>
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(tree.Owner))
+                        {
+                            <div class="detail-row">
+                                <span class="detail-icon">??</span>
+                                <span>@tree.Owner</span>
+                            </div>
+                        }
+                        @if (tree.PlantedDate.HasValue)
+                        {
+                            <div class="detail-row">
+                                <span class="detail-icon">??</span>
+                                <span>Planted @tree.PlantedDate.Value.Year</span>
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(tree.ConditionPercent))
+                        {
+                            <div class="detail-row">
+                                <span class="detail-icon">??</span>
+                                <span>Condition: @tree.ConditionPercent%</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="no-results">
+            <p>No fruit trees found. Try a different search.</p>
+        </div>
+    }
+</div>
+
+@code {
+    private List<TreeData> trees = new();
+    private string searchNeighbourhood = string.Empty;
+    private bool isLoading = false;
+    private string? errorMessage = null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAllTrees();
+    }
+
+    private async Task LoadAllTrees()
+    {
+        try
+        {
+            isLoading = true;
+            errorMessage = null;
+            searchNeighbourhood = string.Empty;
+            trees = await TreeService.GetFruitTreesAsync(500);
+            isLoading = false;
+        }
+        catch (Exception ex)
+        {
+            isLoading = false;
+            errorMessage = $"Error loading trees: {ex.Message}";
+            trees = new();
+        }
+    }
+
+    private async Task SearchTrees()
+    {
+        try
+        {
+            isLoading = true;
+            errorMessage = null;
+            trees = await TreeService.SearchTreesAsync(
+                neighbourhood: string.IsNullOrWhiteSpace(searchNeighbourhood) ? null : searchNeighbourhood,
+                limit: 500
+            );
+            isLoading = false;
+        }
+        catch (Exception ex)
+        {
+            isLoading = false;
+            errorMessage = $"Error searching trees: {ex.Message}";
+            trees = new();
+        }
+    }
+}
